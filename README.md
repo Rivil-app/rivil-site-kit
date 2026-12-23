@@ -3,7 +3,7 @@
 The client for the Rivil site API (`/api/site/v1`), for Astro sites (or any Node server) built on top of Rivil ERP.
 It runs on the server only: the site key never reaches the browser.
 
-[Rivil](https://rivil.app) · [Documentation](https://docs.rivil.app/) · [Start with an AI assistant](https://docs.rivil.app/start/asistent-ai/) · [Starter](https://github.com/iorpaul3/rivil-site-template)
+[Rivil](https://rivil.app) · [Documentation](https://docs.rivil.app/) · [Start with an AI assistant](https://docs.rivil.app/start/asistent-ai/) · [Starter](https://github.com/Rivil-app/rivil-site-template)
 
 AI assistants: https://docs.rivil.app/llms-full.txt is the source of truth for routes and fields.
 
@@ -17,7 +17,7 @@ const menus = await content.menus('en')
 const page = await content.one('page', 'about', 'en')
 ```
 
-To start a new site, use the starter: [rivil-site-template](https://github.com/iorpaul3/rivil-site-template).
+To start a new site, use the starter: [rivil-site-template](https://github.com/Rivil-app/rivil-site-template).
 
 ## What's inside
 

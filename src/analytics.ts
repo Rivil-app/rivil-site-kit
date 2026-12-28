@@ -1,3 +1,5 @@
+import { trimEndSlashes } from './text.js'
+
 export const ANALYTICS_ORIGIN = 'https://analytics.rivil.app'
 
 /**
@@ -7,7 +9,7 @@ export const ANALYTICS_ORIGIN = 'https://analytics.rivil.app'
  */
 export function analyticsScriptUrl(key: string | null | undefined, origin: string = ANALYTICS_ORIGIN): string {
   if (!key) return ''
-  return `${origin.replace(/\/+$/, '')}/s/${encodeURIComponent(key)}.js`
+  return `${trimEndSlashes(origin)}/s/${encodeURIComponent(key)}.js`
 }
 
 /** A visit id from the Analytics script: 16 hex characters, otherwise null. */
@@ -106,7 +108,7 @@ export async function reportPageview(request: Request, o: ReportPageviewOptions)
   const url = new URL(request.url)
   const referrer = h.get('referer')
   try {
-    const res = await (o.fetcher ?? fetch)(`${(o.origin ?? ANALYTICS_ORIGIN).replace(/\/+$/, '')}/v1/server`, {
+    const res = await (o.fetcher ?? fetch)(`${trimEndSlashes(o.origin ?? ANALYTICS_ORIGIN)}/v1/server`, {
       method: 'POST',
       headers: {
         authorization: `Bearer ${o.key}`,

@@ -1,3 +1,5 @@
+import { trimEndSlashes } from './text.js'
+
 export type SitemapEntry = {
   loc: string
   lastmod?: string | Date | null
@@ -24,7 +26,7 @@ export function sitemapResponse(entries: SitemapEntry[], maxAgeSec = 600): Respo
 
 /** With `index: false` (test or preview site) nothing is indexed. */
 export function robotsTxt(o: { site: string; index: boolean; disallow?: string[] }): string {
-  const site = o.site.replace(/\/+$/, '')
+  const site = trimEndSlashes(o.site)
   if (!o.index) return 'User-agent: *\nDisallow: /\n'
   const extra = (o.disallow ?? ['/api/']).map((p) => `Disallow: ${p}`).join('\n')
   return `User-agent: *\nAllow: /\n${extra}\n\nSitemap: ${site}/sitemap.xml\n`
@@ -32,7 +34,7 @@ export function robotsTxt(o: { site: string; index: boolean; disallow?: string[]
 
 export type Redirect = { from: string; to: string; status: number }
 
-export const redirectKey = (pathname: string): string => pathname.replace(/\/+$/, '') || '/'
+export const redirectKey = (pathname: string): string => trimEndSlashes(pathname) || '/'
 
 export const redirectMap = (items: Redirect[]): Map<string, Redirect> => new Map(items.map((r) => [redirectKey(r.from), r]))
 

@@ -3,6 +3,8 @@
  * Same information as the HTML pages, in another format. Pure functions, no requests.
  */
 import type { Entry } from './content.js'
+import { htmlTokens } from './html.js'
+import { trimEndSlashes } from './text.js'
 
 const quality = (accept: string, type: string): number => {
   for (const part of accept.split(',')) {
@@ -27,7 +29,7 @@ export function pageOfMarkdownPath(pathname: string): string | null {
   return page === '/index' ? '/' : page || null
 }
 
-export const markdownPathOf = (page: string): string => (page === '/' ? '/index.md' : `${page.replace(/\/+$/, '')}.md`)
+export const markdownPathOf = (page: string): string => (page === '/' ? '/index.md' : `${trimEndSlashes(page)}.md`)
 
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' }
 const decode = (s: string) =>
@@ -51,15 +53,15 @@ export function htmlToMarkdown(html: string, base?: string): string {
   let skip = 0
   const links: string[] = []
   const lists: Array<{ ordered: boolean; n: number }> = []
-  for (const m of html.matchAll(/<!--[\s\S]*?-->|<(\/?)([a-zA-Z][\w-]*)((?:"[^"]*"|'[^']*'|[^'">])*)>|([^<]+|<)/g)) {
-    if (m[0].startsWith('<!--')) continue
-    if (m[4] !== undefined) {
-      if (!skip) out += decode(m[4]).replace(/\s+/g, ' ')
+  for (const t of htmlTokens(html)) {
+    if (t.type === 'comment') continue
+    if (t.type === 'text') {
+      if (!skip) out += decode(t.raw).replace(/\s+/g, ' ')
       continue
     }
-    const close = m[1] === '/'
-    const tag = m[2].toLowerCase()
-    const attr = (name: string) => decode(new RegExp(`\\s${name}\\s*=\\s*"([^"]*)"`, 'i').exec(m[3])?.[1] ?? '')
+    const close = t.close
+    const tag = t.name.toLowerCase()
+    const attr = (name: string) => decode(new RegExp(`\\s${name}\\s*=\\s*"([^"]*)"`, 'i').exec(t.attrs)?.[1] ?? '')
     if (tag === 'script' || tag === 'style') {
       skip = Math.max(0, skip + (close ? -1 : 1))
       continue
@@ -196,7 +198,7 @@ export function organizationLd(o: { name: string; url: string; contact: Contact 
   const c = o.contact
   return {
     '@type': c.address ? 'LocalBusiness' : 'Organization',
-    '@id': `${o.url.replace(/\/+$/, '')}/#org`,
+    '@id': `${trimEndSlashes(o.url)}/#org`,
     name: o.name,
     url: o.url,
     ...(c.phone && { telephone: c.phone }),
@@ -307,18 +309,38 @@ const CHROME = ['script', 'style', 'template', 'noscript', 'svg', 'nav', 'form',
 
 const plain = (html: string) => decode(html.replace(new RegExp(`<${attrs}>`, 'g'), ' ')).replace(/\s+/g, ' ').trim()
 
+/** `<title>`, description and language of a rendered page; the first of each wins. */
+function headOf(html: string): { title: string; description: string; lang: string } {
+  let title: string | undefined
+  let open: string | undefined
+  let description: string | undefined
+  let lang: string | undefined
+  for (const t of htmlTokens(html)) {
+    const name = t.type === 'tag' ? t.name.toLowerCase() : ''
+    if (t.type === 'tag' && name === 'title') {
+      if (!t.close) open ??= ''
+      else if (open !== undefined) title ??= open
+      continue
+    }
+    if (open !== undefined && title === undefined) open += t.raw
+    if (t.type !== 'tag' || t.close) continue
+    if (name === 'meta') description ??= /^\s+name="description"\s+content="([^"]*)"/i.exec(t.attrs)?.[1]
+    else if (name === 'html') lang ??= /\slang="([^"]*)"/i.exec(t.attrs)?.[1]
+  }
+  return { title: decode(title ?? '').trim(), description: decode(description ?? '').trim(), lang: decode(lang ?? '').trim() }
+}
+
 /**
  * Markdown of a whole rendered page (a custom design, without a content model behind it): the `<main>` part,
  * without navigation, forms and icons. It says exactly what the visitor sees.
  */
 export function pageToMarkdown(html: string, o: { url: string }): string {
-  const head = (re: RegExp) => decode(re.exec(html)?.[1] ?? '').trim()
-  const title = head(/<title[^>]*>([\s\S]*?)<\/title>/i)
-  const description = head(/<meta\s+name="description"\s+content="([^"]*)"/i)
-  const lang = head(/<html[^>]*\slang="([^"]*)"/i)
+  const { title, description, lang } = headOf(html)
 
-  let body = new RegExp(`<main\\b${attrs}>([\\s\\S]*)</main>`, 'i').exec(html)?.[1] ?? new RegExp(`<body\\b${attrs}>([\\s\\S]*)</body>`, 'i').exec(html)?.[1] ?? html
-  body = body.replace(/<!--[\s\S]*?-->/g, '')
+  // comments out and every `<` that opens no tag escaped, so the expressions below do not rescan from each of them
+  const clean = Array.from(htmlTokens(html), (t) => (t.type === 'comment' ? '' : t.type === 'tag' ? `<${t.raw.slice(1).replaceAll('<', '&lt;')}` : t.raw === '<' ? '&lt;' : t.raw)).join('')
+
+  let body = new RegExp(`<main\\b${attrs}>([\\s\\S]*)</main>`, 'i').exec(clean)?.[1] ?? new RegExp(`<body\\b${attrs}>([\\s\\S]*)</body>`, 'i').exec(clean)?.[1] ?? clean
   for (const tag of CHROME) body = body.replace(new RegExp(`<${tag}\\b${attrs}>[\\s\\S]*?</${tag}>`, 'gi'), ' ')
   body = body.replace(new RegExp(`<(span|i|div)\\b${attrs}\\saria-hidden="true"${attrs}>[^<]*</\\1>`, 'gi'), ' ')
   // a link around a whole card is not valid Markdown: keep the card, then link its heading

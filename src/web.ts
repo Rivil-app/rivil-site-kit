@@ -42,11 +42,11 @@ export const errorMessage = (e: unknown): string => (e instanceof Error ? e.mess
 /** Splits `[text](https://...)` links out, so no ERP HTML reaches the page. */
 export function consentParts(text: string): Array<{ text: string; href?: string }> {
   return text
-    .split(/(\[[^\]]+\]\(https?:\/\/[^)\s]+\))/g)
+    .split(/(\[[^[\]]{1,500}\]\(https?:\/\/[^)\s]{1,2048}\))/g)
     .filter(Boolean)
     .map((p) => {
-      const m = /^\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)$/.exec(p)
-      return m ? { text: m[1], href: m[2] } : { text: p.replace(/\[([^\]]+)\]\([^)]*\)/g, '$1') }
+      const m = /^\[([^[\]]{1,500})\]\((https?:\/\/[^)\s]{1,2048})\)$/.exec(p)
+      return m ? { text: m[1], href: m[2] } : { text: p.replace(/\[([^[\]]{1,500})\]\([^)]{0,2048}\)/g, '$1') }
     })
 }
 
@@ -56,7 +56,11 @@ export function firstMissing<T extends { required?: boolean }>(items: T[], value
   return items.find((i) => i.required && isEmpty(valueOf(i))) ?? null
 }
 
-export const isEmail = (s: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.trim())
+/** `name@domain.tld`. The dot is looked up apart: a single regular expression for all of it backtracks. */
+export const isEmail = (s: string) => {
+  const t = s.trim()
+  return /^[^\s@]+@[^\s@]+$/.test(t) && t.slice(t.indexOf('@') + 1).slice(1, -1).includes('.')
+}
 
 /** The visitor's calendar day, no time zone. */
 export const isoDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
@@ -88,7 +92,7 @@ export function textToHtml(raw: unknown): string {
   }
   for (const line of String(raw ?? '').split(/\r?\n/)) {
     const t = line.trim()
-    const item = /^[-•*]\s+(.*)$/.exec(t)
+    const item = /^[-•*]\s+(\S.*)$/.exec(t)
     if (!t) flush()
     else if (item) {
       if (para.length) flush()

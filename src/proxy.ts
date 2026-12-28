@@ -1,3 +1,4 @@
+import { trimSlashes } from './text.js'
 import type { SiteClient } from './client.js'
 import { visitorIp } from './visitor.js'
 
@@ -51,7 +52,7 @@ export function siteProxy(o: SiteProxyOptions) {
   return async (c: { request: Request; path: string | undefined; clientAddress?: string }): Promise<Response> => {
     const { request } = c
     const url = new URL(request.url)
-    const path = String(c.path ?? '').replace(/^\/+|\/+$/g, '')
+    const path = trimSlashes(String(c.path ?? ''))
     const route = routes.find((r) => r.method === request.method && r.path.test(path))
     if (!route) return fail(404, 'not_found', 'Not found')
 

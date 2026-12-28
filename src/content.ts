@@ -1,3 +1,4 @@
+import { trimEndSlashes } from './text.js'
 import type { RequestOptions, SiteClient } from './client.js'
 import type { Experiment } from './experiments.js'
 import { redirectMap, type Redirect } from './seo.js'
@@ -42,7 +43,7 @@ export function matchPattern(pattern: string, path: string): string | null {
   if (i < 0) return null
   const before = pattern.slice(0, i)
   const after = pattern.slice(i + '{slug}'.length)
-  const p = path.length > 1 ? path.replace(/\/+$/, '') : path
+  const p = path.length > 1 ? trimEndSlashes(path) : path
   if (!p.startsWith(before) || !p.endsWith(after) || p.length <= before.length + after.length) return null
   const slug = p.slice(before.length, p.length - after.length)
   return slug.includes('/') ? null : decodeURIComponent(slug)

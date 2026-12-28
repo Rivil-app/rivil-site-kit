@@ -1,3 +1,4 @@
+import { trimSlashes } from './text.js'
 import { visitAttribution } from './analytics.js'
 import type { CookieJar } from './account.js'
 import { RivilApiError } from './client.js'
@@ -188,7 +189,7 @@ export function shopSite(o: ShopSiteOptions) {
   }
 
   async function handle({ request, path, cookies }: Ctx): Promise<Response> {
-    const p = String(path ?? '').replace(/^\/+|\/+$/g, '')
+    const p = trimSlashes(String(path ?? ''))
     const m = request.method
     const url = new URL(request.url)
     let body: Record<string, unknown> = {}

@@ -1,3 +1,4 @@
+import { trimEndSlashes } from './text.js'
 import { VISITOR_HEADER } from './visitor.js'
 
 export type SiteClientOptions = {
@@ -61,7 +62,7 @@ export type SiteClient = ReturnType<typeof createSiteClient>
 
 /** Reads (`get`) are cached: fresh under `ttlMs`, then served stale while refreshing; identical concurrent requests are merged. `purge()` refetches everything and serves the old value meanwhile. */
 export function createSiteClient(o: SiteClientOptions) {
-  const origin = o.url.replace(/\/+$/, '')
+  const origin = trimEndSlashes(o.url)
   const base = `${origin}/api/site/v1`
   const ttl = o.ttlMs ?? 60_000
   const stale = o.staleMs ?? 24 * 3_600_000
